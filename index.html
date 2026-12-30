@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>佳明 FR255 高德骑行导航控制台</title>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #141b26;
+      --border: #263244;
+      --accent: #00c8ff;
+      --accent-btn: #0077ff;
+      --ok: #19c37d;
+      --warn: #f5a623;
+      --err: #ff4d4f;
+      --text: #e6edf3;
+      --muted: #8b98a9;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      max-width: 580px;
+      margin: 0 auto;
+      padding: 16px 14px 48px;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .header h1 { font-size: 19px; margin: 0; letter-spacing: 0.3px; }
+    .badge {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(0, 200, 255, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(0, 200, 255, 0.3);
+      cursor: pointer;
+    }
+    .badge.ok {
+      background: rgba(25, 195, 125, 0.15);
+      color: var(--ok);
+      border-color: rgba(25, 195, 125, 0.35);
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 600;
+      margin: 0 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 10px;
+      margin-bottom: 4px;
+    }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: #0d121b;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+    input:focus { border-color: var(--accent); }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: none;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      background: var(--accent-btn);
+      transition: opacity 0.15s;
+      text-decoration: none;
+    }
+    .btn:hover { opacity: 0.92; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-sm {
+      width: auto;
+      white-space: nowrap;
+      padding: 10px 12px;
+      font-size: 13px;
+      background: #1f2a3c;
+      border: 1px solid var(--border);
+    }
+    .btn-green { background: #129e63; }
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      margin-top: 8px;
+    }
+    .poi-wrap { position: relative; }
+    .poi-list {
+      position: absolute;
+      z-index: 50;
+      left: 0;
+      right: 0;
+      top: 100%;
+      margin-top: 4px;
+      background: #182232;
+      border: 1px solid #33445e;
+      border-radius: 10px;
+      max-height: 230px;
+      overflow-y: auto;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      display: none;
+    }
+    .poi-item {
+      padding: 9px 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      cursor: pointer;
+    }
+    .poi-item:last-child { border-bottom: none; }
+    .poi-item:hover { background: rgba(0, 200, 255, 0.12); }
+    .poi-name { font-size: 14px; font-weight: 500; color: #fff; }
+    .poi-addr { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .coord-tag {
+      font-size: 11px;
+      color: var(--ok);
+      margin-top: 4px;
+      min-height: 15px;
+    }
+    .status-box {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 9px;
+      font-size: 13px;
+      line-height: 1.5;
+      background: #0d131d;
+      border: 1px solid var(--border);
+      display: none;
+    }
+    .status-box.show { display: block; }
+    .status-box.ok { border-color: rgba(25, 195, 125, 0.5); color: #6ee7b7; }
+    .status-box.err { border-color: rgba(255, 77, 79, 0.5); color: #fca5a5; }
+    canvas#routeCanvas {
+      width: 100%;
+      height: 230px;
+      background: #070a10;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      display: block;
+      margin-top: 10px;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .metric {
+      background: #0d121b;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px;
+      text-align: center;
+    }
+    .metric .val { font-size: 18px; font-weight: 700; color: var(--accent); }
+    .metric .lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .steps-list {
+      margin-top: 10px;
+      max-height: 200px;
+      overflow-y: auto;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+    .step-row {
+      padding: 5px 0;
+      border-bottom: 1px dashed rgba(255, 255, 255, 0.07);
+      display: flex;
+      justify-content: space-between;
+    }
+    .qr-box {
+      margin-top: 12px;
+      padding: 12px;
+      background: #fff;
+      color: #111;
+      border-radius: 12px;
+      text-align: center;
+      display: none;
+    }
+    .qr-box p { margin: 6px 0 0; font-size: 12px; color: #333; }
+    .tip { font-size: 12px; color: var(--muted); line-height: 1.55; margin: 6px 0 0; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>🚴 FR255 高德骑行导航</h1>
+    <span id="cfgBadge" class="badge" onclick="toggleSetup()">⚙️ 需绑定 Token</span>
+  </div>
+
+  <!-- 云同步首次配置卡片（配好一次后自动折叠） -->
+  <div id="setupCard" class="card">
+    <div class="card-title">
+      <span>首次配置：绑定 GitHub 手机手表云同步（仅需 1 次）</span>
+    </div>
+    <p class="tip">
+      手表已内置你的同步通道 <code>cengchaoqun/fr255-amap</code>。只需点下方第 ① 步生成一个 GitHub Token 粘贴进来，即可一键自动建仓并生成<b>手机扫码搜路端</b>！
+    </p>
+
+    <a class="btn btn-outline" target="_blank" rel="noopener" href="https://github.com/settings/tokens/new?description=FR255-Amap-Nav&amp;scopes=public_repo">
+      ① 点此打开 GitHub（滚到底点绿色 Generate token 复制）
+    </a>
+
+    <label>GitHub Token（以 ghp_ 开头，仅保存在你本机/手机浏览器本地）</label>
+    <input id="ghToken" type="password" placeholder="粘贴刚才复制的 ghp_xxxxxxxxxxxx">
+
+    <div class="row" style="margin-top:8px;">
+      <div style="flex:1;">
+        <label style="margin-top:0;">GitHub 用户名</label>
+        <input id="ghOwner" value="cengchaoqun">
+      </div>
+      <div style="flex:1;">
+        <label style="margin-top:0;">仓库名（与手表一致）</label>
+        <input id="ghRepo" value="fr255-amap" readonly="">
+      </div>
+    </div>
+
+    <label>高德开放平台 Web服务 Key</label>
+    <input id="amapKey" placeholder="填入高德 Web服务 API Key">
+
+    <button id="btnInitCloud" class="btn btn-green" style="margin-top:12px;" onclick="initGitHubCloud()" disabled="">
+      ② 保存配置并自动初始化云端 &amp; 生成手机端二维码
+    </button>
+
+    <div id="setupStatus" class="status-box"></div>
+    <div id="qrBox" class="qr-box" style="display: none;">
+      <div id="qrHolder"></div>
+      <p><b>📱 用手机相机或微信扫一扫</b><br>即可在手机浏览器直接搜路线推给手表（已自动免输填入 Key 与 Token）</p>
+      <p id="mobileUrlText" style="font-size:11px;word-break:break-all;color:#0066cc;"></p>
+    </div>
+  </div>
+
+  <!-- 日常骑行搜路与推表主卡片 -->
+  <div class="card">
+    <div class="card-title">
+      <span>📍 骑行路线规划 &amp; 一键推表</span>
+      <span id="cityLabel" style="font-size:12px;color:var(--muted);font-weight:normal;">当前城市: 杭州市</span>
+    </div>
+
+    <label>起点（输入中文地名搜索，或点右侧当前定位）</label>
+    <div class="poi-wrap">
+      <div class="row">
+        <input id="originInput" placeholder="例如：中关村地铁站 / 小区名" autocomplete="off">
+        <button class="btn btn-sm" onclick="useMyGps()">📍 定位</button>
+        <button class="btn btn-sm" onclick="searchPoi('origin')">搜索</button>
+      </div>
+      <div id="originPoiList" class="poi-list" style="display: none;"></div>
+    </div>
+    <div id="originCoordTag" class="coord-tag"></div>
+
+    <label>终点（输入你要去的目的地中文名称）</label>
+    <div class="poi-wrap">
+      <div class="row">
+        <input id="destInput" placeholder="例如：天安门 / 奥林匹克森林公园南门" autocomplete="off">
+        <button class="btn btn-sm" onclick="searchPoi('dest')">搜索</button>
+      </div>
+      <div id="destPoiList" class="poi-list" style="display: none;"></div>
+    </div>
+    <div id="destCoordTag" class="coord-tag"></div>
+
+    <button id="btnPlanPush" class="btn" style="margin-top:14px;" onclick="planAndPush()">
+      🚀 规划真实骑行路线并同步到手表
+    </button>
+
+    <div id="planStatus" class="status-box"></div>
+  </div>
+
+  <!-- 路线预览卡片 -->
+  <div id="previewCard" class="card hidden">
+    <div class="card-title">
+      <span id="previewTitle">路线预览</span>
+      <span id="payloadSizeTag" style="font-size:11px;color:var(--muted);font-weight:normal;"></span>
+    </div>
+    <div class="metrics">
+      <div class="metric"><div id="mDist" class="val">--</div><div class="lbl">总里程 (km)</div></div>
+      <div class="metric"><div id="mTime" class="val">--</div><div class="lbl">预计骑行 (分钟)</div></div>
+      <div class="metric"><div id="mTurns" class="val">--</div><div class="lbl">转向提示点</div></div>
+    </div>
+    <canvas id="routeCanvas" width="520" height="230"></canvas>
+    <div id="stepsList" class="steps-list"></div>
+  </div>
+
+  <script>
+    const DEFAULT_AMAP_KEY = "";
+    const DEFAULT_GH_OWNER = "cengchaoqun";
+    const GH_REPO = "fr255-amap";
+
+    let currentCity = "";
+    let selectedOrigin = null; // { name, lon, lat }
+    let selectedDest = null;   // { name, lon, lat }
+    let debounceTimers = {};
+
+    // 1. 解析手机扫码传入的 #key=...&token=...&owner=...（纯本地 Hash，不经过任何服务器）
+    function loadSavedConfig() {
+      if (location.hash && location.hash.length > 1) {
+        const params = new URLSearchParams(location.hash.slice(1));
+        if (params.get("key")) localStorage.setItem("fr255_amap_key", params.get("key"));
+        if (params.get("token")) localStorage.setItem("fr255_gh_token", params.get("token"));
+        if (params.get("owner")) localStorage.setItem("fr255_gh_owner", params.get("owner"));
+        history.replaceState(null, "", location.pathname + location.search);
+      }
+
+      const savedKey = localStorage.getItem("fr255_amap_key") || DEFAULT_AMAP_KEY;
+      const savedToken = localStorage.getItem("fr255_gh_token") || "";
+      const savedOwner = localStorage.getItem("fr255_gh_owner") || DEFAULT_GH_OWNER;
+
+      document.getElementById("amapKey").value = savedKey;
+      document.getElementById("ghToken").value = savedToken;
+      document.getElementById("ghOwner").value = savedOwner;
+
+      updateBadgeState();
+      if (savedKey) detectCityByIp(savedKey);
+    }
+
+    function updateBadgeState() {
+      const token = document.getElementById("ghToken").value.trim();
+      const key = document.getElementById("amapKey").value.trim();
+      const badge = document.getElementById("cfgBadge");
+      const card = document.getElementById("setupCard");
+      if (token && key) {
+        badge.textContent = "✅ 云同步已就绪 (点此展开)";
+        badge.classList.add("ok");
+        card.classList.add("hidden");
+      } else {
+        badge.textContent = "⚙️ 需绑定 Token";
+        badge.classList.remove("ok");
+        card.classList.remove("hidden");
+      }
+    }
+
+    function toggleSetup() {
+      document.getElementById("setupCard").classList.toggle("hidden");
+    }
+
+    function showStatus(id, msg, type) {
+      const el = document.getElementById(id);
+      el.textContent = msg;
+      el.className = "status-box show" + (type ? " " + type : "");
+    }
+
+    async function detectCityByIp(key) {
+      try {
+        const r = await fetch(`https://restapi.amap.com/v3/ip?key=${encodeURIComponent(key)}`);
+        const j = await r.json();
+        if (j.status === "1" && typeof j.city === "string" && j.city.length > 0) {
+          currentCity = j.city;
+          document.getElementById("cityLabel").textContent = "当前城市: " + currentCity;
+        }
+      } catch (_) {}
+    }
+
+    // 输入防抖自动联想搜索
+    ["origin", "dest"].forEach((which) => {
+      const inp = document.getElementById(which + "Input");
+      inp.addEventListener("input", () => {
+        if (which === "origin") selectedOrigin = null;
+        else selectedDest = null;
+        document.getElementById(which + "CoordTag").textContent = "";
+        clearTimeout(debounceTimers[which]);
+        const v = inp.value.trim();
+        if (v.length >= 2) {
+          debounceTimers[which] = setTimeout(() => searchPoi(which), 380);
+        } else {
+          document.getElementById(which + "PoiList").style.display = "none";
+        }
+      });
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".poi-wrap")) {
+        document.getElementById("originPoiList").style.display = "none";
+        document.getElementById("destPoiList").style.display = "none";
+      }
+    });
+
+    async function searchPoi(which) {
+      const key = document.getElementById("amapKey").value.trim();
+      const kw = document.getElementById(which + "Input").value.trim();
+      const listEl = document.getElementById(which + "PoiList");
+      if (!key) { showStatus("planStatus", "请先填写高德 Web服务 Key", "err"); return; }
+      if (!kw) return;
+
+      const cityParam = currentCity ? `&city=${encodeURIComponent(currentCity)}&citylimit=false` : "";
+      const url = `https://restapi.amap.com/v3/place/text?keywords=${encodeURIComponent(kw)}${cityParam}&offset=8&page=1&extensions=base&key=${encodeURIComponent(key)}`;
+      try {
+        const resp = await fetch(url);
+        const data = await resp.json();
+        listEl.innerHTML = "";
+        if (data.status !== "1" || !data.pois || data.pois.length === 0) {
+          listEl.innerHTML = `<div class="poi-item"><div class="poi-addr">未找到匹配地点，请换更具体的名称</div></div>`;
+          listEl.style.display = "block";
+          return;
+        }
+        data.pois.forEach((p) => {
+          if (!p.location || typeof p.location !== "string") return;
+          const [lon, lat] = p.location.split(",").map(Number);
+          const item = document.createElement("div");
+          item.className = "poi-item";
+          const addr = [p.cityname, p.adname, typeof p.address === "string" ? p.address : ""].filter(Boolean).join(" · ");
+          item.innerHTML = `<div class="poi-name">${escapeHtml(p.name)}</div><div class="poi-addr">${escapeHtml(addr)}</div>`;
+          item.onclick = () => selectPoint(which, p.name, lon, lat);
+          listEl.appendChild(item);
+        });
+        listEl.style.display = "block";
+      } catch (err) {
+        showStatus("planStatus", "地点搜索失败: " + err.message, "err");
+      }
+    }
+
+    function selectPoint(which, name, lon, lat) {
+      const cleanName = sanitizeText(name);
+      document.getElementById(which + "Input").value = cleanName;
+      document.getElementById(which + "PoiList").style.display = "none";
+      document.getElementById(which + "CoordTag").textContent = `✓ 已选定：${cleanName} (${lon.toFixed(5)}, ${lat.toFixed(5)})`;
+      if (which === "origin") selectedOrigin = { name: cleanName, lon, lat };
+      else selectedDest = { name: cleanName, lon, lat };
+    }
+
+    // 浏览器 WGS-84 定位 -> 转高德 GCJ-02 -> 逆地理编码拿路名
+    function useMyGps() {
+      const key = document.getElementById("amapKey").value.trim();
+      if (!navigator.geolocation) {
+        showStatus("planStatus", "当前浏览器不支持定位，请直接输入起点名称搜索", "err");
+        return;
+      }
+      showStatus("planStatus", "正在获取当前 GPS 定位...", "");
+      navigator.geolocation.getCurrentPosition(async (pos) => {
+        const [gcjLon, gcjLat] = wgs84ToGcj02(pos.coords.longitude, pos.coords.latitude);
+        let label = "我的当前位置";
+        if (key) {
+          try {
+            const r = await fetch(`https://restapi.amap.com/v3/geocode/regeo?location=${gcjLon.toFixed(6)},${gcjLat.toFixed(6)}&key=${encodeURIComponent(key)}`);
+            const j = await r.json();
+            if (j.status === "1" && j.regeocode) {
+              const comp = j.regeocode.addressComponent;
+              if (comp && typeof comp.city === "string" && comp.city) currentCity = comp.city;
+              label = j.regeocode.formatted_address || label;
+              if (label.length > 16) label = label.slice(-16);
+            }
+          } catch (_) {}
+        }
+        selectPoint("origin", label, gcjLon, gcjLat);
+        showStatus("planStatus", "已获取当前位置作为起点！", "ok");
+      }, (err) => {
+        showStatus("planStatus", "无法获取定位（" + err.message + "），请直接输入起点搜索", "err");
+      }, { enableHighAccuracy: true, timeout: 10000 });
+    }
+
+    // 若用户只输入了文字没点下拉列表，自动取第一条搜索结果
+    async function ensurePointResolved(which) {
+      const cur = which === "origin" ? selectedOrigin : selectedDest;
+      if (cur) return cur;
+      const key = document.getElementById("amapKey").value.trim();
+      const kw = document.getElementById(which + "Input").value.trim();
+      if (!kw) throw new Error(which === "origin" ? "请输入起点名称" : "请输入终点名称");
+      const cityParam = currentCity ? `&city=${encodeURIComponent(currentCity)}&citylimit=false` : "";
+      const r = await fetch(`https://restapi.amap.com/v3/place/text?keywords=${encodeURIComponent(kw)}${cityParam}&offset=1&page=1&key=${encodeURIComponent(key)}`);
+      const j = await r.json();
+      if (j.status !== "1" || !j.pois || !j.pois.length || !j.pois[0].location) {
+        throw new Error(`找不到地点「${kw}」，请换更详细的名字`);
+      }
+      const p = j.pois[0];
+      const [lon, lat] = p.location.split(",").map(Number);
+      selectPoint(which, p.name, lon, lat);
+      return which === "origin" ? selectedOrigin : selectedDest;
+    }
+
+    function parseTurnAction(action) {
+      if (!action || typeof action !== "string") return null;
+      if (action.includes("掉头") || action.includes("调头")) return "uturn";
+      if (action.includes("向左前") || action.includes("靠左")) return "slight-left";
+      if (action.includes("向右前") || action.includes("靠右")) return "slight-right";
+      if (action.includes("左")) return "left";
+      if (action.includes("右")) return "right";
+      return null;
+    }
+
+    function sanitizeText(str) {
+      if (!str) return "";
+      return String(str).replace(/[|,;\r\n]/g, " ").trim();
+    }
+
+    // 规划真实高德骑行路径并推送到 GitHub 供手表秒级同步
+    async function planAndPush() {
+      const key = document.getElementById("amapKey").value.trim();
+      const token = document.getElementById("ghToken").value.trim();
+      const owner = document.getElementById("ghOwner").value.trim() || DEFAULT_GH_OWNER;
+
+      if (!key) { showStatus("planStatus", "请先填写高德 Web服务 Key", "err"); return; }
+      localStorage.setItem("fr255_amap_key", key);
+      if (token) localStorage.setItem("fr255_gh_token", token);
+      if (owner) localStorage.setItem("fr255_gh_owner", owner);
+
+      const btn = document.getElementById("btnPlanPush");
+      btn.disabled = true;
+      try {
+        showStatus("planStatus", "1/2 正在向高德请求真实骑行路线...", "");
+        const orig = await ensurePointResolved("origin");
+        const dest = await ensurePointResolved("dest");
+
+        const url = `https://restapi.amap.com/v4/direction/bicycling?origin=${orig.lon.toFixed(6)},${orig.lat.toFixed(6)}&destination=${dest.lon.toFixed(6)},${dest.lat.toFixed(6)}&key=${encodeURIComponent(key)}`;
+        const resp = await fetch(url);
+        const json = await resp.json();
+        if (json.errcode !== 0 || !json.data || !json.data.paths || !json.data.paths.length) {
+          throw new Error(json.errmsg || json.errdetail || "高德未返回有效骑行路径");
+        }
+
+        const path = json.data.paths[0];
+        const totalDistM = Number(path.distance) || 0;
+        const durationMin = Math.max(1, Math.round((Number(path.duration) || totalDistM / 4.5) / 60));
+
+        // 自适应抽稀步长：短途 25m 精度，长途自动放大步长保证总点数 <= 180，绝不爆手表内存
+        const minSpacing = Math.max(25, Math.ceil(totalDistM / 160));
+        const latRad = orig.lat * Math.PI / 180;
+        const toMeters = (lon, lat) => [
+          Number(((lon - orig.lon) * 111320 * Math.cos(latRad)).toFixed(1)),
+          Number((-(lat - orig.lat) * 110540).toFixed(1))
+        ];
+
+        const points = [];
+        let turnCount = 0;
+        const stepSummaries = [];
+
+        path.steps.forEach((step, idx) => {
+          const coords = step.polyline.split(";").map((p) => p.split(",").map(Number));
+          const turn = parseTurnAction(step.action);
+          const roadName = sanitizeText(typeof step.road === "string" && step.road.length > 0 ? step.road : (step.instruction || "前方道路")).slice(0, 12);
+          stepSummaries.push({
+            road: roadName,
+            dist: step.distance,
+            instruction: typeof step.instruction === "string" ? step.instruction : roadName
+          });
+
+          coords.forEach(([lon, lat], cIdx) => {
+            const [x, y] = toMeters(lon, lat);
+            const prev = points[points.length - 1];
+            const isTurnNode = cIdx === 0 && idx > 0 && turn !== null;
+            const isEndNode = idx === path.steps.length - 1 && cIdx === coords.length - 1;
+
+            if (!isTurnNode && !isEndNode && prev && Math.hypot(x - prev.x, y - prev.y) < minSpacing) {
+              return;
+            }
+            if (prev && Math.hypot(x - prev.x, y - prev.y) < 1.5 && !isTurnNode) {
+              return;
+            }
+
+            const pt = { x, y };
+            if (isTurnNode) {
+              pt.turn = turn;
+              pt.cross = (turn === "left" || turn === "slight-left" || turn === "uturn") ? "plus-left" : "plus-right";
+              pt.street = roadName;
+              turnCount++;
+            }
+            points.push(pt);
+          });
+        });
+
+        const shortDest = sanitizeText(dest.name).slice(0, 10) || "目的地";
+        const jsonPayload = {
+          originLat: Number(orig.lat.toFixed(6)),
+          originLon: Number(orig.lon.toFixed(6)),
+          destName: shortDest,
+          points
+        };
+
+        // 紧凑管道格式供手表通过 GitHub Contents API 秒级同步
+        const compactBody = points.map((p) =>
+          `${p.x},${p.y},${p.turn || ""},${p.cross || ""},${p.street || ""}`
+        ).join(";");
+        const compactText = `${jsonPayload.originLat},${jsonPayload.originLon},${shortDest}|${compactBody}`;
+
+        renderRoutePreview(shortDest, totalDistM, durationMin, turnCount, points, stepSummaries, compactText.length);
+
+        if (!token) {
+          document.getElementById("setupCard").classList.remove("hidden");
+          showStatus("planStatus", "路线已生成预览！请先在上方「首次配置」粘贴一次 GitHub Token，即可无线推送到你的佳明 255 手表。", "err");
+          return;
+        }
+
+        showStatus("planStatus", "2/2 正在推送路线到云端同步通道...", "");
+        await ensureRepoExists(owner, GH_REPO, token);
+        await githubPutFile(owner, GH_REPO, "route.txt", compactText, `Update route to ${shortDest}`, token);
+        await githubPutFile(owner, GH_REPO, "route.json", JSON.stringify(jsonPayload), `Update route.json to ${shortDest}`, token);
+
+        showStatus("planStatus", `✅ 已成功推送「→ ${shortDest}」（全程 ${(totalDistM / 1000).toFixed(2)} km）！现在打开手表「高德骑行导航」（或长按左中 UP 键 -> 同步高德最新路线）即可秒级载入真实路线！`, "ok");
+      } catch (err) {
+        showStatus("planStatus", "❌ 失败：" + err.message, "err");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function renderRoutePreview(destName, totalDistM, durationMin, turnCount, points, steps, byteLen) {
+      document.getElementById("previewCard").classList.remove("hidden");
+      document.getElementById("previewTitle").textContent = "→ " + destName;
+      document.getElementById("payloadSizeTag").textContent = `${points.length} 轨迹点 · ${(byteLen / 1024).toFixed(1)} KB`;
+      document.getElementById("mDist").textContent = (totalDistM / 1000).toFixed(2);
+      document.getElementById("mTime").textContent = durationMin;
+      document.getElementById("mTurns").textContent = turnCount;
+
+      const canvas = document.getElementById("routeCanvas");
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      points.forEach((p) => {
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+      });
+      const pad = 28;
+      const spanX = Math.max(10, maxX - minX);
+      const spanY = Math.max(10, maxY - minY);
+      const scale = Math.min((W - pad * 2) / spanX, (H - pad * 2) / spanY);
+      const ox = (W - spanX * scale) / 2 - minX * scale;
+      const oy = (H - spanY * scale) / 2 - minY * scale;
+
+      // 外发光路线
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      points.forEach((p, i) => {
+        const sx = ox + p.x * scale, sy = oy + p.y * scale;
+        if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+      });
+      ctx.strokeStyle = "rgba(0, 119, 255, 0.35)";
+      ctx.lineWidth = 9;
+      ctx.stroke();
+
+      ctx.strokeStyle = "#00d8ff";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      // 转向点白点
+      points.forEach((p) => {
+        if (p.turn) {
+          ctx.beginPath();
+          ctx.arc(ox + p.x * scale, oy + p.y * scale, 4, 0, Math.PI * 2);
+          ctx.fillStyle = "#fff";
+          ctx.fill();
+        }
+      });
+
+      // 起终点标记
+      const pStart = points[0], pEnd = points[points.length - 1];
+      ctx.beginPath();
+      ctx.arc(ox + pStart.x * scale, oy + pStart.y * scale, 6, 0, Math.PI * 2);
+      ctx.fillStyle = "#19c37d";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(ox + pEnd.x * scale, oy + pEnd.y * scale, 6, 0, Math.PI * 2);
+      ctx.fillStyle = "#ff4d4f";
+      ctx.fill();
+
+      const stepsEl = document.getElementById("stepsList");
+      stepsEl.innerHTML = steps.map((s, idx) =>
+        `<div class="step-row"><span>${idx + 1}. ${escapeHtml(s.instruction)}</span><span style="color:var(--accent);white-space:nowrap;margin-left:8px;">${s.dist}m</span></div>`
+      ).join("");
+    }
+
+    // 一键初始化 GitHub 仓库 + 部署无密钥手机端 GitHub Pages + 本地生成扫码配置二维码
+    async function initGitHubCloud() {
+      const token = document.getElementById("ghToken").value.trim();
+      const owner = document.getElementById("ghOwner").value.trim() || DEFAULT_GH_OWNER;
+      const key = document.getElementById("amapKey").value.trim();
+
+      if (!token) { showStatus("setupStatus", "请先粘贴 GitHub Token（以 ghp_ 开头）", "err"); return; }
+      if (!key) { showStatus("setupStatus", "请填写高德 Web服务 Key", "err"); return; }
+
+      const btn = document.getElementById("btnInitCloud");
+      btn.disabled = true;
+      try {
+        showStatus("setupStatus", "正在验证 GitHub Token 并初始化仓库...", "");
+        localStorage.setItem("fr255_gh_token", token);
+        localStorage.setItem("fr255_gh_owner", owner);
+        localStorage.setItem("fr255_amap_key", key);
+
+        await ensureRepoExists(owner, GH_REPO, token);
+
+        // 上传脱敏且重置界面的干净版 index.html（绝对不把任何密钥或临时状态提交进公开仓库）
+        showStatus("setupStatus", "正在部署手机端搜路网页到 GitHub Pages...", "");
+        const clone = document.documentElement.cloneNode(true);
+        ["ghToken", "amapKey", "originInput", "destInput"].forEach((id) => {
+          const el = clone.querySelector("#" + id);
+          if (el) el.removeAttribute("value");
+        });
+        ["setupStatus", "planStatus"].forEach((id) => {
+          const el = clone.querySelector("#" + id);
+          if (el) { el.textContent = ""; el.className = "status-box"; }
+        });
+        const qrEl = clone.querySelector("#qrBox");
+        if (qrEl) { qrEl.style.display = "none"; clone.querySelector("#qrHolder").innerHTML = ""; }
+        const prevEl = clone.querySelector("#previewCard");
+        if (prevEl) prevEl.classList.add("hidden");
+
+        const cleanHtml = "<!DOCTYPE html>\n" + clone.outerHTML
+          .replace(/const DEFAULT_AMAP_KEY = "[^"]*";/, 'const DEFAULT_AMAP_KEY = "";');
+        await githubPutFile(owner, GH_REPO, "index.html", cleanHtml, "Deploy mobile Amap planner UI", token);
+
+        // 开启 GitHub Pages
+        await enableGitHubPages(owner, GH_REPO, token);
+
+        const mobileUrl = `https://${owner}.github.io/${GH_REPO}/#key=${encodeURIComponent(key)}&owner=${encodeURIComponent(owner)}&token=${encodeURIComponent(token)}`;
+        renderLocalQr(mobileUrl, `https://${owner}.github.io/${GH_REPO}/`);
+
+        showStatus("setupStatus", "✅ 云端同步通道初始化成功！下方已生成手机专用扫码入口（首次部署 GitHub Pages 约需等待 40 秒生效），你现在也可以直接在下方搜路线推给手表测试！", "ok");
+        document.getElementById("cfgBadge").textContent = "✅ 云同步已就绪";
+        document.getElementById("cfgBadge").classList.add("ok");
+      } catch (err) {
+        showStatus("setupStatus", "❌ 初始化失败：" + err.message, "err");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function ensureRepoExists(owner, repo, token) {
+      const headers = {
+        "Authorization": `Bearer ${token}`,
+        "Accept": "application/vnd.github+json"
+      };
+      const check = await fetch(`https://api.github.com/repos/${owner}/${repo}`, { headers });
+      if (check.status === 200) return;
+      if (check.status !== 404) {
+        const errJson = await check.json().catch(() => ({}));
+        throw new Error(errJson.message || `检查仓库失败 (${check.status})`);
+      }
+      const createResp = await fetch("https://api.github.com/user/repos", {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: repo,
+          description: "Garmin Forerunner 255 Amap Cycling Navigation Cloud Sync",
+          private: false,
+          auto_init: true
+        })
+      });
+      if (!createResp.ok) {
+        const errJson = await createResp.json().catch(() => ({}));
+        throw new Error(errJson.message || `自动创建仓库失败 (${createResp.status})`);
+      }
+      await new Promise((r) => setTimeout(r, 1200));
+    }
+
+    async function githubPutFile(owner, repo, path, textContent, message, token) {
+      const headers = {
+        "Authorization": `Bearer ${token}`,
+        "Accept": "application/vnd.github+json",
+        "Content-Type": "application/json"
+      };
+      let sha = undefined;
+      const getResp = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${path}`, { headers });
+      if (getResp.status === 200) {
+        const meta = await getResp.json();
+        sha = meta.sha;
+      }
+      const utf8Bytes = new TextEncoder().encode(textContent);
+      let binary = "";
+      for (let i = 0; i < utf8Bytes.length; i++) binary += String.fromCharCode(utf8Bytes[i]);
+      const b64 = btoa(binary);
+
+      const body = { message, content: b64 };
+      if (sha) body.sha = sha;
+
+      const putResp = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${path}`, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify(body)
+      });
+      if (!putResp.ok) {
+        const errJson = await putResp.json().catch(() => ({}));
+        throw new Error(errJson.message || `写入 ${path} 失败 (${putResp.status})`);
+      }
+    }
+
+    async function enableGitHubPages(owner, repo, token) {
+      const headers = {
+        "Authorization": `Bearer ${token}`,
+        "Accept": "application/vnd.github+json",
+        "Content-Type": "application/json"
+      };
+      await fetch(`https://api.github.com/repos/${owner}/${repo}/pages`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ source: { branch: "main", path: "/" } })
+      }).catch(() => {});
+    }
+
+    function renderLocalQr(secretUrl, displayUrl) {
+      const qrBox = document.getElementById("qrBox");
+      const holder = document.getElementById("qrHolder");
+      document.getElementById("mobileUrlText").textContent = displayUrl;
+      if (typeof qrcode === "function") {
+        const qr = qrcode(0, "M");
+        qr.addData(secretUrl);
+        qr.make();
+        holder.innerHTML = qr.createImgTag(4, 8);
+        qrBox.style.display = "block";
+      }
+    }
+
+    // WGS-84 转高德 GCJ-02
+    function wgs84ToGcj02(lng, lat) {
+      if (lng < 72.004 || lng > 137.8347 || lat < 0.8293 || lat > 55.8271) return [lng, lat];
+      const PI = Math.PI, a = 6378245.0, ee = 0.00669342162296594323;
+      let dLat = transformLat(lng - 105.0, lat - 35.0, PI);
+      let dLng = transformLng(lng - 105.0, lat - 35.0, PI);
+      const radLat = lat / 180.0 * PI;
+      let magic = Math.sin(radLat);
+      magic = 1 - ee * magic * magic;
+      const sqrtMagic = Math.sqrt(magic);
+      dLat = (dLat * 180.0) / ((a * (1 - ee)) / (magic * sqrtMagic) * PI);
+      dLng = (dLng * 180.0) / (a / sqrtMagic * Math.cos(radLat) * PI);
+      return [lng + dLng, lat + dLat];
+    }
+    function transformLat(x, y, PI) {
+      let ret = -100.0 + 2.0 * x + 3.0 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x));
+      ret += (20.0 * Math.sin(6.0 * x * PI) + 20.0 * Math.sin(2.0 * x * PI)) * 2.0 / 3.0;
+      ret += (20.0 * Math.sin(y * PI) + 40.0 * Math.sin(y / 3.0 * PI)) * 2.0 / 3.0;
+      ret += (160.0 * Math.sin(y / 12.0 * PI) + 320 * Math.sin(y * PI / 30.0)) * 2.0 / 3.0;
+      return ret;
+    }
+    function transformLng(x, y, PI) {
+      let ret = 300.0 + x + 2.0 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * Math.sqrt(Math.abs(x));
+      ret += (20.0 * Math.sin(6.0 * x * PI) + 20.0 * Math.sin(2.0 * x * PI)) * 2.0 / 3.0;
+      ret += (20.0 * Math.sin(x * PI) + 40.0 * Math.sin(x / 3.0 * PI)) * 2.0 / 3.0;
+      ret += (150.0 * Math.sin(x / 12.0 * PI) + 300.0 * Math.sin(x / 30.0 * PI)) * 2.0 / 3.0;
+      return ret;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    loadSavedConfig();
+  </script>
+
+
+</body></html>
